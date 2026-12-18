@@ -1,0 +1,3 @@
+agent,mean_return,std_return,mean_steps,success,battery,radar,patrol,timeout
+losowy,-101.83,7.89,30.4,0.0,0.975,0.017,0.008,0.0
+zachlanny,-55.0,0.0,25.0,0.0,0.0,0.0,1.0,0.0

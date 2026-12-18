@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
+
+# LaTeX - pliki pomocnicze
+raport/*.aux
+raport/*.bbl
+raport/*.blg
+raport/*.fdb_latexmk
+raport/*.fls
+raport/*.log
+raport/*.out
+raport/*.synctex.gz
+raport/*.toc
+
+# Duże tablice Q (odtwarzalne skryptem)
+results/*.npy
