@@ -1,12 +1,166 @@
 \subsection{Agent uczący się}
 \label{sec:algorytm}
 
-Planowane jest porównanie metod tablicowych~\cite{sutton2018}:
-Q-learning (off-policy), SARSA (on-policy) oraz Q($\lambda$).
-Spodziewana różnica: SARSA, uwzględniając eksplorację w swojej polityce,
-powinna wybierać trasy dalej od stref radarowych niż Q-learning
-(analogicznie do przykładu \emph{cliff walking}).
+\subsubsection{Algorytm}
 
-\todo{Etap E3: reprezentacja tablicy $Q$ (indeksowanie stanu), strategia
-$\varepsilon$-zachłanna i jej harmonogram, hiperparametry, rozdzielenie
-fazy uczenia i ewaluacji.}
+Pierwsza działająca wersja agenta (plik \texttt{src/q\_learning.py})
+wykorzystuje tablicowy algorytm Q(0)-learning~\cite{sutton2018}. Jest to metoda
+\emph{off-policy}: agent działa według polityki $\varepsilon$-zachłannej,
+a uczy się wartości polityki zachłannej względem $Q$. Po każdym kroku
+$(s_t, a_t, r_{t+1}, s_{t+1})$ wartość jest aktualizowana zgodnie z regułą
+\begin{equation}
+  Q(s_t,a_t) \leftarrow Q(s_t,a_t)
+  + \alpha \Bigl[ r_{t+1} + \gamma \max_{a \in \mathcal{A}} Q(s_{t+1},a)
+  - Q(s_t,a_t) \Bigr].
+  \label{eq:qlearning}
+\end{equation}
+Zgodnie z podrozdziałem~\ref{sec:koniec} po zakończeniu właściwym
+(\texttt{terminated}) celem aktualizacji jest sama nagroda $r_{t+1}$,
+natomiast po obcięciu limitem kroków (\texttt{truncated}) nadal stosowany jest
+składnik $\gamma \max_a Q(s_{t+1},a)$, ponieważ stan $s_{t+1}$ nie jest
+prawdziwym końcem misji.
+
+\subsubsection{Reprezentacja tablicy \texorpdfstring{$Q$}{Q}}
+
+Tablica $Q$ jest tablicą NumPy o kształcie
+$(|\mathcal{S}|, |\mathcal{A}|) = (148\,800,\ 5)$, inicjalizowaną zerami.
+Numer wiersza to indeks stanu wyznaczany przez \texttt{StateEncoder}
+(podrozdział~\ref{sec:srodowisko}), a numer kolumny -- akcja w kolejności
+\textsc{lewo}, \textsc{prawo}, \textsc{góra}, \textsc{dół}, \textsc{czekaj}.
+Środowisko zwraca stan od razu jako indeks, więc agent nie musi znać jego
+wewnętrznej struktury.
+
+W wariancie bez baterii poziom energii się nie zmienia, dlatego faktycznie
+wykorzystywana jest tylko niewielka część tablicy: po $20\,000$ epizodów
+niezerowe wartości ma $3409$ wierszy (ok.\ $2{,}3\%$). Po włączeniu baterii
+każda pozycja może wystąpić z dowolnym poziomem energii, więc liczba
+odwiedzanych stanów może wzrosnąć nawet $(E_{\max}+1)$-krotnie. Jest to jeden
+z powodów, dla których pełne środowisko wymaga znacznie dłuższego uczenia.
+
+\subsubsection{Eksploracja}
+
+Akcje wybierane są strategią $\varepsilon$-zachłanną: z prawdopodobieństwem
+$\varepsilon$ agent wybiera losową akcję z $\mathcal{A}$, a w przeciwnym razie
+akcję o największej wartości $Q(s,\cdot)$. Remisy są rozstrzygane losowo, co
+ma znaczenie na początku uczenia, gdy wszystkie wartości są zerowe.
+W pierwszej wersji $\varepsilon$ jest stałe; harmonogram malejącego
+$\varepsilon$ jest jednym z planowanych eksperymentów
+(rozdział~\ref{sec:plan}).
+
+\subsubsection{Hiperparametry}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{p{0.45\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}}
+\toprule
+Parametr & Wartość \\
+\midrule
+współczynnik uczenia $\alpha$ & $0{,}1$ \\
+współczynnik dyskontowania $\gamma$ & $0{,}99$ (uzasadnienie w podrozdziale~\ref{sec:gamma}) \\
+eksploracja $\varepsilon$ (uczenie) & $0{,}1$, stałe \\
+liczba epizodów uczenia & $20\,000$ \\
+liczba powtórzeń & $5$ (ziarna $0$--$4$, za każdym razem nowa, wyzerowana tablica $Q$) \\
+limit kroków $T_{\max}$ & $200$ \\
+ewaluacja & $200$ epizodów, $\varepsilon = 0$, ziarno $12345$ \\
+\bottomrule
+\end{tabular}
+\caption{Hiperparametry pierwszej wersji agenta Q-learning.}
+\label{tab:hiperparametry}
+\end{table}
+
+\subsubsection{Faza uczenia i faza ewaluacji}
+
+Skrypt \texttt{src/train.py} w każdym powtórzeniu najpierw uczy agenta
+($\varepsilon = 0{,}1$, aktualizacje~\eqref{eq:qlearning}), a następnie
+przeprowadza oddzielną ewaluację (funkcja \texttt{evaluate}): $\varepsilon = 0$
+i brak aktualizacji tablicy. Krzywe uczenia są uśredniane po powtórzeniach
+oraz w blokach po $200$ epizodów i zapisywane do
+\texttt{results/train\_<wariant>.csv} i \texttt{.png}; tablica $Q$
+z ostatniego powtórzenia trafia do \texttt{results/q\_<wariant>.npy}.
+
+Przed nieskończonym epizodem chroni limit $T_{\max}$. Zbiór akcji jest
+stały, a ruch niedozwolony obsługuje środowisko (dron zostaje w miejscu
+i otrzymuje karę $-2$), więc agent nie może wykonać akcji spoza
+$\mathcal{A}$.
+
+\subsubsection{Pierwsza działająca wersja: mapa \emph{easy} bez baterii}
+
+Środowisko było budowane stopniowo przy użyciu przełączników
+\texttt{battery}/\texttt{radar}/\texttt{patrol}. Pierwszym wariantem,
+w którym agent nauczył się wykonywać misję, jest mapa \emph{easy} ze strefami
+radarowymi, patrolem i zamykanym korytarzem $Z$, ale bez zużycia baterii.
+Wyniki z rys.~\ref{fig:train-nobattery} i tabeli~\ref{tab:q-nobattery}
+odtwarza polecenie:
+
+\begin{verbatim}
+python -m src.train --no-battery --repetitions 5
+\end{verbatim}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{../results/train_easy_nobattery.png}
+  \caption{Uczenie Q-learningu na mapie \emph{easy} bez baterii: średni
+    zwrot, odsetek sukcesów i średnia liczba kroków w trakcie uczenia
+    ($\varepsilon = 0{,}1$), średnia z 5 powtórzeń w blokach po 200
+    epizodów.}
+  \label{fig:train-nobattery}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{p{0.38\textwidth}rrr}
+\toprule
+Wariant & Średni zwrot & Skuteczność & Długość epizodu \\
+\midrule
+Agent losowy          & $-246{,}28$ & $0\%$   & $131{,}9$ \\
+Agent zachłanny       & $-55{,}00$  & $0\%$   & $25{,}0$ \\
+Q-learning (ewaluacja) & $29{,}8$   & $100\%$ & $50{,}2$ \\
+\bottomrule
+\end{tabular}
+\caption{Mapa \emph{easy} bez baterii. Agenci bazowi: 1000 epizodów,
+  ziarno 0. Q-learning: średnia z 5 powtórzeń, w każdym 200 epizodów
+  ewaluacji z $\varepsilon = 0$ (zwrot w poszczególnych powtórzeniach
+  od $28$ do $31$, długość od $49$ do $52$ kroków).}
+\label{tab:q-nobattery}
+\end{table}
+
+Wyniki agentów bazowych w tym wariancie uzyskano tak samo jak w
+tabeli~\ref{tab:baselines-easy} (1000 epizodów, ziarno $0$), ale
+z wyłączoną baterią (\texttt{battery=False}). Skrypt
+\texttt{src/\allowbreak evaluate\_\allowbreak baselines.py} nie ma jeszcze
+przełącznika baterii, więc te wartości obliczono jego funkcją \texttt{run}
+dla środowiska z \texttt{battery=False}. Agent losowy kończy epizody
+wykryciem przez radar ($47{,}9\%$), przekroczeniem limitu kroków
+($29{,}7\%$) lub kolizją z patrolem ($22{,}4\%$); agent zachłanny zawsze
+zderza się z patrolem.
+
+\paragraph{Obserwacje.}
+\begin{itemize}
+  \item Przez pierwsze ok.\ $4400$ epizodów agent praktycznie nie kończy
+        misji (skuteczność poniżej $1\%$), a epizody trwają średnio
+        $112$--$160$ kroków: agent błądzi aż do limitu kroków albo do
+        porażki. Skuteczność przekracza $50\%$ ok.\ $5200$.\ epizodu
+        i $90\%$ ok.\ $7400$.\ epizodu -- dopiero po pierwszych udanych
+        misjach nagroda za sukces zaczyna propagować się wstecz.
+  \item Po ok.\ $7500$ epizodach uczenie się stabilizuje: w ostatnich
+        $5000$ epizodach skuteczność wynosi ok.\ $91\%$, średni zwrot
+        ok.\ $7{,}2$, a długość epizodu ok.\ $59$ kroków.
+  \item W ewaluacji ($\varepsilon = 0$) agent kończy sukcesem wszystkie
+        epizody we wszystkich 5 powtórzeniach. Różnica względem ok.\ $91\%$
+        w trakcie uczenia wynika z eksploracji: losowe akcje w pobliżu stref
+        radarowych i trasy patrolu kończą część epizodów porażką. Ta różnica
+        uzasadnia planowane porównanie z algorytmem SARSA, który uwzględnia
+        eksplorację w uczonej polityce.
+  \item Polityka z ostatniego powtórzenia we wszystkich 200 epizodach
+        ewaluacji fotografuje cele w kolejności $2 \to 3 \to 1$, ani razu
+        nie wchodzi do strefy radarowej i dwukrotnie używa akcji
+        \textsc{czekaj}, aby przepuścić patrol. Trasa ma 50 kroków, wobec
+        ok.\ 46 kroków najkrótszej bezpiecznej trasy z podrozdziału~\ref{sec:problem}.
+        Agent nauczył się więc odkładać cel~1 na koniec, czyli omijać
+        pułapkę zamykanego korytarza $Z$.
+  \item W tym wariancie nie występuje jednak główna trudność projektu --
+        planowanie ładowania. Trasa ok.\ 46--50 kroków przekracza
+        $E_{\max} = 30$, więc w pełnym środowisku ta sama polityka
+        rozładowałaby baterię. Sprawdzenie pełnego środowiska jest
+        pierwszym eksperymentem z rozdziału~\ref{sec:plan}.
+\end{itemize}

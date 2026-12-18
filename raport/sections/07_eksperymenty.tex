@@ -1,7 +1,87 @@
 \section{Plan eksperymentów}
 \label{sec:plan}
 
-\todo{Etap E2: porównywane warianty (algorytmy, mapy, wartości $\alpha$,
-$\gamma$, $\varepsilon$, warianty funkcji nagrody), liczba epizodów,
-liczba uruchomień z różnymi ziarnami, lista planowanych wykresów i tabel,
-sposób porównania z agentami bazowymi.}
+Eksperymenty mają odpowiedzieć na cztery pytania: czy agent uczący się
+przewyższa agentów bazowych w pełnym środowisku, który algorytm tablicowy
+najlepiej radzi sobie z ryzykiem (strefy radarowe, patrol), jak dobór
+hiperparametrów i funkcji nagrody wpływa na uczenie oraz jak wyniki zmieniają
+się wraz z trudnością mapy. Planowane eksperymenty zestawiono
+w tabeli~\ref{tab:plan}.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}}
+\toprule
+Eksperyment & Co jest zmieniane? & Co jest mierzone? \\
+\midrule
+E1 -- pełne środowisko
+  & włączenie baterii: wariant bez baterii $\to$ bateria + radar + patrol;
+    algorytm Q-learning
+  & skuteczność, średni zwrot, długość epizodu, przyczyny porażek, liczba
+    epizodów do osiągnięcia $90\%$ skuteczności, czy agent planuje
+    ładowanie \\
+E2 -- algorytmy
+  & Q-learning, SARSA, Q($\lambda$) przy tych samych parametrach
+  & krzywe uczenia, skuteczność w ewaluacji, odsetek porażek radarowych
+    w trakcie uczenia, długość trasy \\
+E3 -- hiperparametry
+  & $\alpha \in \{0{,}05;\ 0{,}1;\ 0{,}3\}$, $\gamma \in \{0{,}9;\ 0{,}99\}$,
+    $\varepsilon$ stałe ($0{,}1$) albo malejące liniowo ($1 \to 0{,}05$)
+  & szybkość zbieżności, końcowa skuteczność, rozrzut wyników między
+    powtórzeniami \\
+E4 -- funkcja nagrody
+  & kara za krok $-1$ albo $-0{,}1$; kara za porażkę $-50$ albo $-100$
+  & skuteczność, przyczyny porażek, występowanie polityk celowo kończących
+    epizod (podrozdział~\ref{sec:nagroda}) \\
+E5 -- trudność środowiska
+  & mapy \emph{easy}/\emph{medium}/\emph{hard};
+    $p_{\mathrm{det}} \in \{0{,}1;\ 0{,}3;\ 0{,}6\}$
+  & skuteczność, średni zwrot, odsetek kroków w strefie radarowej, liczba
+    odwiedzonych stanów \\
+\bottomrule
+\end{tabular}
+\caption{Planowane eksperymenty.}
+\label{tab:plan}
+\end{table}
+
+\paragraph{Kolejność.} E1 jest warunkiem pozostałych eksperymentów, bo
+dopiero w pełnym środowisku występuje dylemat ładowania opisany
+w podrozdziale~\ref{sec:problem}. Eksperymenty E2--E4 będą prowadzone na mapie
+\emph{easy}, a E5 po przygotowaniu map \emph{medium} i \emph{hard}.
+
+\paragraph{Ustalenia wspólne (wstępne).}
+\begin{itemize}
+  \item \textbf{Liczba epizodów uczenia:} $20\,000$ w wariancie bez baterii
+        (zbieżność ok.\ $7500$ epizodów, podrozdział~\ref{sec:algorytm});
+        w pełnym środowisku wstępnie $1{,}5$~mln epizodów. Ostateczna
+        liczba zostanie dobrana na podstawie krzywej uczenia -- tak, aby
+        skuteczność przestała rosnąć.
+  \item \textbf{Powtórzenia:} 5 niezależnych uruchomień (ziarna $0$--$4$),
+        każde z nową, wyzerowaną tablicą $Q$. Powtórzenia są konieczne, bo
+        wynik zależy od losowej eksploracji i losowego wykrycia w strefie
+        radarowej. Wyniki będą podawane jako średnia oraz zakres
+        (minimum--maksimum).
+  \item \textbf{Parametry bazowe:} $\alpha = 0{,}1$, $\gamma = 0{,}99$,
+        $\varepsilon = 0{,}1$, $T_{\max} = 200$; w E3 zmieniany jest zawsze
+        tylko jeden parametr.
+  \item \textbf{Metryki:} zgodnie z podrozdziałem~\ref{sec:miary}, a dodatkowo
+        liczba epizodów potrzebnych do osiągnięcia $90\%$ skuteczności.
+  \item \textbf{Ewaluacja:} $\varepsilon = 0$, bez aktualizacji tablicy $Q$;
+        liczba epizodów ewaluacji zostanie zwiększona do $1000$, tak jak
+        u agentów bazowych.
+  \item \textbf{Porównanie z agentami bazowymi:} na tej samej mapie i w tym
+        samym wariancie środowiska, z tą samą liczbą epizodów ewaluacji
+        i tym samym ziarnem. Agenci bazowi nie uczą się, więc ich wyniki nie
+        zależą od długości uczenia.
+\end{itemize}
+
+\paragraph{Planowane wykresy i tabele.}
+\begin{itemize}
+  \item krzywe uczenia (średnia z powtórzeń z zakresem min--max) dla E1--E4,
+  \item tabela porównawcza (średni zwrot, skuteczność, długość epizodu) dla
+        agentów bazowych i każdego algorytmu, osobno dla każdej mapy,
+  \item wykres słupkowy przyczyn zakończenia epizodów (sukces, bateria,
+        radar, patrol, limit kroków),
+  \item rysunek mapy z trajektorią wyuczonego agenta (kolejność celów,
+        miejsca ładowania, oczekiwanie na patrol).
+\end{itemize}

@@ -1,15 +1,55 @@
 \subsection{Agent bazowy}
 \label{sec:baseline}
 
-Planowane są dwa agenty bazowe:
+Zaimplementowano dwóch agentów bazowych (\texttt{src/baselines.py}),
+którzy stanowią punkt odniesienia przed uczeniem:
+
 \begin{itemize}
-  \item \textbf{agent losowy} -- wybiera akcję z rozkładu jednostajnego;
-        wyznacza dolną granicę wyników,
-  \item \textbf{agent zachłanny} -- wyznacza najkrótszą ścieżkę (BFS) do
-        najbliższego niesfotografowanego celu, a po zebraniu wszystkich celów
-        -- do bazy; ignoruje baterię, radary i patrol. Jest to uczciwy
-        punkt odniesienia, ponieważ reprezentuje „rozsądną'' strategię
-        bez uczenia.
+  \item \textbf{Agent losowy} -- w każdym kroku wybiera akcję z rozkładu
+        jednostajnego nad $\mathcal{A}$. Wyznacza dolną granicę wyników
+        i pokazuje, jak trudne jest przypadkowe ukończenie misji.
+  \item \textbf{Agent zachłanny} -- wyznacza najkrótszą ścieżkę (BFS) do
+        najbliższego niesfotografowanego celu, a po zebraniu wszystkich
+        celów -- do bazy. Korzysta z \texttt{is\_free}, więc respektuje
+        przeszkody i zamknięty korytarz $Z$, ale \textbf{ignoruje} baterię,
+        strefy radarowe i patrol. Reprezentuje „rozsądną'' strategię bez
+        uczenia i bez planowania energii ani ryzyka.
 \end{itemize}
 
-\todo{Etap E2: wyniki agentów bazowych na każdej mapie.}
+\subsubsection{Wstępne wyniki na mapie \emph{easy}}
+
+Ewaluacja: $1000$ epizodów, pełne środowisko (bateria + radar + patrol),
+ziarno $0$. Wyniki zapisano w \texttt{results/baselines\_easy.csv}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrrrr}
+\toprule
+Agent & $\overline{R}$ & $\sigma_R$ & $\overline{T}$ & sukc. & bat. & radar & patrol \\
+\midrule
+losowy    & $-101{,}83$ & $7{,}89$ & $30{,}4$ & $0\%$ & $97{,}5\%$ & $1{,}7\%$ & $0{,}8\%$ \\
+zachłanny & $-55{,}00$  & $0{,}00$ & $25{,}0$ & $0\%$ & $0\%$     & $0\%$    & $100\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Wstępne wyniki agentów bazowych na mapie \emph{easy}
+  (1000 epizodów). Kolumny bat./radar/patrol to odsetek zakończeń daną
+  przyczyną porażki.}
+\label{tab:baselines-easy}
+\end{table}
+
+\paragraph{Interpretacja (wstępna).}
+\begin{itemize}
+  \item Żaden z agentów bazowych nie kończy misji sukcesem.
+  \item Agent losowy prawie zawsze rozładowuje baterię -- błądzi, aż
+        $e=0$.
+  \item Agent zachłanny ma deterministyczną trajektorię (stąd $\sigma_R=0$)
+        i \textbf{zawsze} koliduje z patrolem. Potwierdza to, że sama
+        najkrótsza ścieżka do kolejnego celu nie wystarcza: trzeba
+        synchronizować ruch z fazą patrolu (ew.\ akcja \textsc{czekaj})
+        oraz planować kolejność celów i ładowanie.
+\end{itemize}
+
+Wyniki te są punktem odniesienia dla agentów tablicowych
+(Q-learning, SARSA, Q($\lambda$)); porównanie z pierwszą wersją
+agenta Q-learning przedstawiono w podrozdziale~\ref{sec:algorytm}. Po dodaniu map
+\emph{medium}/\emph{hard} tabela zostanie rozszerzona.

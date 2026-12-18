@@ -18,7 +18,7 @@ $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$.
 
 Stan środowiska to krotka
 \begin{equation}
-  s = (x,\; y,\; e,\; m,\; \varphi),
+  s = (i,\; j,\; e,\; m,\; \varphi),
 \end{equation}
 której składowe opisano w tabeli~\ref{tab:stan}.
 
@@ -28,7 +28,7 @@ której składowe opisano w tabeli~\ref{tab:stan}.
 \toprule
 Składowa stanu/obserwacji & Znaczenie \\
 \midrule
-$(x, y)$ & pozycja drona na mapie \\
+$(i, j)$ & pozycja drona na mapie (wiersz $i$, kolumna $j$) \\
 $e \in \{0, 1, \dots, E_{\max}\}$ & poziom baterii \\
 $m \in \{0,1\}^K$ & maska bitowa sfotografowanych celów
   ($m_i = 1$ -- cel $i$ został sfotografowany) \\
@@ -48,13 +48,13 @@ dynamiki przejść $P$, a nie do stanu, i agent poznaje je wyłącznie pośredni
 przez obserwowane przejścia i nagrody. Pozycja patrolu nie jest podawana
 wprost, ponieważ wynika jednoznacznie z fazy $\varphi$.
 
-\paragraph{Dlaczego faza patrolu jest w stanie?} Pozycja patrolu zależy od
-czasu. Gdyby $\varphi$ nie było częścią stanu, ten sam stan $(x,y,e,m)$
+\paragraph{Dlaczego faza patrolu wchodzi w skład stanu?} Pozycja patrolu zależy od
+czasu. Gdyby $\varphi$ nie było częścią stanu, ten sam stan $(i,j,e,m)$
 prowadziłby do różnych skutków w zależności od chwili, w której agent się
 w nim znalazł -- własność Markowa nie byłaby spełniona. Pozycję patrolu da się
 odtworzyć z $\varphi$, więc nie trzeba jej przechowywać osobno.
 
-\paragraph{Dlaczego stan korytarza $Z$ nie jest w stanie?} Korytarz jest
+\paragraph{Dlaczego informacja o korytarzu $Z$ nie wchodzi w skład stanu?} Korytarz jest
 zamknięty dokładnie wtedy, gdy sfotografowano cel~1, czyli gdy $m_1 = 1$.
 Informacja ta jest już zawarta w masce $m$. Gdyby zdarzenie zależało od innego
 warunku (np. czasu), stan należałoby rozszerzyć o dodatkową flagę.
@@ -102,6 +102,7 @@ niepoprawną}: dron pozostaje na miejscu, zużywa energię i otrzymuje
 dodatkową karę.
 
 \subsection{Przejście (pojedynczy krok interakcji)}
+\label{sec:przejscie}
 
 W kroku $t$ środowisko wykonuje kolejno:
 \begin{enumerate}
@@ -120,7 +121,7 @@ W kroku $t$ środowisko wykonuje kolejno:
         \textit{terminated}, \textit{truncated})$.
 \end{enumerate}
 
-Interfejs środowiska będzie zgodny z biblioteką Gymnasium~\cite{gymnasium}
+Interfejs środowiska jest wzorowany na bibliotece Gymnasium~\cite{gymnasium}
 (\texttt{reset()}, \texttt{step(a)}).
 
 \subsection{Funkcja nagrody}
@@ -187,7 +188,7 @@ niepoprawną -- zniechęca do niej, ale jej nie zabrania.
         nauczyć się celowego kończenia epizodu. Możliwe przeciwdziałania to
         zmniejszenie kary za krok (np. do $-0{,}1$), zwiększenie kary za
         porażkę albo skrócenie $T_{\max}$. Wybór zostanie dokonany po
-        pierwszych testach (zob. sekcja~\ref{sec:otwarte}).
+        pierwszych testach (zob.\ podrozdział~\ref{sec:otwarte}).
 \end{itemize}
 
 \subsection{Warunki zakończenia epizodu}
@@ -196,7 +197,8 @@ niepoprawną -- zniechęca do niej, ale jej nie zabrania.
 \begin{itemize}
   \item \textbf{Sukces} (\textit{terminated}): dron jest w bazie i $m = (1,\dots,1)$.
   \item \textbf{Porażka} (\textit{terminated}): wykrycie w strefie radarowej,
-        kolizja z patrolem lub $e = 0$ poza bazą.
+        kolizja z patrolem lub $e = 0$ bez spełnienia warunku sukcesu (również
+        w bazie, jeżeli nie sfotografowano wszystkich celów).
   \item \textbf{Przekroczenie limitu} (\textit{truncated}): $t \ge T_{\max}$.
 \end{itemize}
 
@@ -234,11 +236,11 @@ korzystać z oszacowania $\max_a Q(s_{t+1},a)$.
   \item energia $E_{\max}$ (wstępnie 30) i przyrost ładowania $\Delta_L$
         (wstępnie 5 na krok),
   \item limit kroków $T_{\max}$ (wstępnie 200),
-  \item prawdopodobieństwo wykrycia $p_{\text{det}}$ (wstępnie 0{,}3 na krok),
-  \item brak możliwości wejścia na przeszkody i zamknięty korytarz.
+  \item prawdopodobieństwo wykrycia $p_{\text{det}}$ (wstępnie 0{,}3 na krok).
 \end{itemize}
 
 \subsection{Współczynnik dyskontowania}
+\label{sec:gamma}
 
 Wstępnie $\gamma = 0{,}99$. Główna nagroda pojawia się dopiero na końcu
 długiego epizodu, więc zbyt mała wartość $\gamma$ sprawiłaby, że agent
@@ -266,7 +268,7 @@ planowanie ładowania, kolejność celów) daje się zinterpretować.
 \begin{itemize}
   \item wartości nagród -- czy agent nie uczy się „samobójczych'' polityk
         albo krążenia w miejscu; w szczególności bilans kary za krok i kary
-        za porażkę (sekcja~\ref{sec:nagroda}),
+        za porażkę (podrozdział~\ref{sec:nagroda}),
   \item czy nagroda $+10$ za cel nie powoduje, że agent zbiera cele i nie
         wraca do bazy,
   \item wartość $p_{\text{det}}$ -- zbyt duża sprawi, że radary staną się

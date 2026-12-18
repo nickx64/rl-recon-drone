@@ -10,15 +10,15 @@ rozmieszczonych na mapie i powrót do bazy. Misję utrudniają:
 
 \begin{itemize}
   \item \textbf{ograniczona bateria} -- każdy krok zużywa energię, a jej
-        uzupełnienie jest możliwe wyłącznie na stacjach ładowania, które nie
-        leżą na najkrótszych trasach między celami;
+        uzupełnienie jest możliwe wyłącznie na stacjach ładowania, a samo
+        ładowanie zajmuje dodatkowe kroki;
   \item \textbf{przeszkody statyczne} -- budynki, przez które nie można przelecieć;
-  \item \textbf{strefy radarowe} -- przebywanie w nich skraca trasę, ale w
+  \item \textbf{strefy radarowe} -- przelot przez nie skraca trasę, ale w
         każdym kroku grozi wykryciem drona i niepowodzeniem misji;
   \item \textbf{patrol} -- przeszkoda dynamiczna poruszająca się cyklicznie
         po stałej trasie; kontakt z patrolem kończy misję;
   \item \textbf{zdarzenie zależne od decyzji agenta} -- sfotografowanie
-        celu nr~1 powoduje zamknięcie wybranego korytarza (pole $Z$), co może
+        celu nr~1 powoduje zamknięcie określonego korytarza (pole $Z$), co może
         odciąć krótszą drogę do pozostałych celów.
 \end{itemize}
 
@@ -44,7 +44,7 @@ kolejność to 2~$\rightarrow$~3~$\rightarrow$~1~$\rightarrow$~baza
 (ok.\ 46 kroków po trasach omijających radary), co przekracza pojemność
 baterii $E_{\max}=30$ -- agent musi więc dodatkowo zaplanować ładowanie.
 Strategia zachłanna („najpierw najbliższy cel'') prowadzi natomiast do
-konieczności lotu przez radar. Wartości zmierzono algorytmem BFS na mapie
+konieczności lotu przez radar. Wartości wyznaczono algorytmem BFS na mapie
 z rys.~\ref{fig:map-easy}, bez uwzględnienia patrolu.
 
 \subsection{Cel agenta}
@@ -53,7 +53,7 @@ z rys.~\ref{fig:map-easy}, bez uwzględnienia patrolu.
 Agent ma wykonać zdjęcia wszystkich celów i wrócić do bazy w możliwie małej
 liczbie kroków, nie dopuszczając do wykrycia, kolizji z patrolem ani do
 rozładowania baterii. Działanie agenta uznajemy za poprawne, jeżeli epizod
-kończy się sukcesem w rozumieniu sekcji~\ref{sec:koniec}, a za skuteczne --
+kończy się sukcesem w rozumieniu podrozdziału~\ref{sec:koniec}, a za skuteczne --
 jeżeli w fazie ewaluacji (bez eksploracji) agent osiąga sukces w większości
 epizodów przy długości trasy zbliżonej do najkrótszej bezpiecznej trasy
-z ładowaniem. Szczegółowe miary podano w sekcji~\ref{sec:miary}.
+z ładowaniem. Szczegółowe miary podano w podrozdziale~\ref{sec:miary}.

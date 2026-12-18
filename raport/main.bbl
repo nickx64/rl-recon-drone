@@ -2,13 +2,14 @@
 
 \bibitem{gymnasium}
 {Farama Foundation}.
-\newblock Gymnasium -- an api standard for reinforcement learning environments.
+\newblock Gymnasium -- an {API} standard for reinforcement learning environments.
 \newblock \url{https://gymnasium.farama.org}.
 \newblock Dostęp: 2026-11-08.
 
 \bibitem{sutton2018}
-Richard~S. Sutton and Andrew~G. Barto.
+{Richard S. Sutton i Andrew G. Barto}.
 \newblock {\em Reinforcement Learning: An Introduction}.
-\newblock MIT Press, 2 edition, 2018.
+\newblock MIT Press, 2018.
+\newblock Wyd.~2.
 
 \end{thebibliography}

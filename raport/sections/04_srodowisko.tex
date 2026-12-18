@@ -4,13 +4,121 @@
 \subsection{Struktura repozytorium}
 \label{sec:repo}
 
-\todo{Etap E2: drzewo katalogów i opis najważniejszych plików.}
+Kod projektu jest napisany w Pythonie~3.11+ i zorganizowany tak, aby
+odzwierciedlać podział z formalizacji (mapa, kodowanie stanu, środowisko,
+agenci, trening). Drzewo katalogów:
+
+\begin{verbatim}
+rl-recon-drone/
+  maps/                 mapy (.txt - siatka, .json - parametry)
+  src/
+    map_loader.py       wczytanie mapy do obiektu Map
+    state_encoder.py    (i,j,e,m,phi) <-> indeks stanu
+    drone_env.py        DroneEnv: reset() / step(a)
+    baselines.py        agent losowy i zachłanny (BFS)
+    q_learning.py       tablicowy Q-learning
+    train.py            uczenie, ewaluacja, wykresy
+    play.py             podgląd epizodu w terminalu
+    evaluate_baselines.py
+  tests/                przypadki brzegowe środowiska (pytest)
+  results/              CSV, wykresy, tablice Q
+  raport/               sprawozdanie w LaTeX-u
+\end{verbatim}
+
+Zależności (NumPy, Matplotlib, pytest) są w \texttt{requirements.txt}.
+Uruchomienie testów i ewaluacji agentów bazowych:
+
+\begin{verbatim}
+python -m pytest
+python -m src.evaluate_baselines --map easy --episodes 1000
+\end{verbatim}
 
 \subsection{Środowisko}
 \label{sec:srodowisko}
 
-\todo{Etap E2: opis implementacji środowiska (klasa, format plików map,
-\texttt{reset}/\texttt{step}, obsługa ziarna losowego), opis map
-\emph{easy}/\emph{medium}/\emph{hard} oraz przetestowanych przypadków brzegowych
-(wyjście poza mapę, brak energii, wejście w radar, kolizja z patrolem,
-zamknięcie korytarza).}
+\subsubsection{Mapa}
+
+Każda mapa składa się z dwóch plików: siatki znaków
+\texttt{maps/<nazwa>.txt} oraz parametrów i trasy patrolu
+w pliku \texttt{maps/<nazwa>.json}.
+Znaki w pliku \texttt{.txt} zebrano w tabeli~\ref{tab:znaki}.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{cl}
+\toprule
+Znak & Znaczenie \\
+\midrule
+\texttt{B} & baza (start i meta) \\
+\texttt{1}--\texttt{9} & cele do sfotografowania \\
+\texttt{L} & stacja ładowania \\
+\texttt{R} & strefa radarowa \\
+\texttt{Z} & korytarz zamykany po sfotografowaniu celu~1 \\
+\texttt{\#} & przeszkoda \\
+\texttt{.} & wolne pole \\
+\bottomrule
+\end{tabular}
+\caption{Znaki używane w plikach map.}
+\label{tab:znaki}
+\end{table}
+
+Plik JSON przechowuje $E_{\max}$, $\Delta_L$ (\texttt{charge\_rate}),
+$p_{\text{det}}$, $T_{\max}$ oraz listę pól trasy patrolu (jeden pełny cykl).
+Obecnie zaimplementowana i przetestowana jest mapa \emph{easy}
+($10\times10$, $E_{\max}=30$, $\Delta_L=5$, $p_{\text{det}}=0{,}3$,
+$T_{\max}=200$, $T_p=6$). Mapy \emph{medium} i \emph{hard} są planowane
+w kolejnym etapie.
+
+\subsubsection{Kodowanie stanu}
+
+Klasa \texttt{StateEncoder} zamienia krotkę $(i,j,e,m,\varphi)$ na jeden
+indeks całkowity (uogólnienie \texttt{ij2s} z laboratorium):
+\begin{equation}
+  s = ((((i \cdot W + j) \cdot (E_{\max}+1) + e) \cdot 2^K + m) \cdot T_p
+      + \varphi.
+\end{equation}
+Dzięki temu tablica $Q$ jest tablicą NumPy o kształcie
+$(|\mathcal{S}|,\,|\mathcal{A}|)$. Dla mapy \emph{easy} jest to
+$148\,800 \times 5$ wartości. Test bijekcji \texttt{encode}/\texttt{decode}
+potwierdza, że kodowanie jest wzajemnie jednoznaczne na całym zakresie
+indeksów.
+
+\subsubsection{Klasa \texttt{DroneEnv}}
+
+Interfejs jest wzorowany na Gymnasium:
+\begin{verbatim}
+s = env.reset(seed)
+s', r, terminated, truncated, info = env.step(a)
+\end{verbatim}
+W odróżnieniu od Gymnasium \texttt{reset()} zwraca sam stan, bez słownika
+\texttt{info}. Stan zwracany agentowi jest liczbą całkowitą (indeks wiersza~$Q$).
+Konstruktor przyjmuje przełączniki \texttt{battery}/\texttt{radar}/\texttt{patrol},
+które pozwalają wyłączać poszczególne elementy środowiska podczas
+stopniowego budowania i debugowania.
+
+Kolejność operacji w \texttt{step} odpowiada podrozdziałowi~\ref{sec:przejscie}:
+ruch (z obsługą akcji niepoprawnych), aktualizacja energii, przesunięcie
+patrolu, kolizja (to samo pole lub zamiana miejscami), zdjęcie celu
+(z zamknięciem korytarza $Z$ przy celu~1), losowanie wykrycia w radarze,
+warunki zakończenia. Ziarno losowe ustawiane w \texttt{reset(seed)}
+zapewnia powtarzalność epizodów z radarami.
+
+\subsubsection{Przetestowane przypadki brzegowe}
+
+Zestaw testów \texttt{tests/test\_env.py} (19~testów, wszystkie przechodzą)
+obejmuje m.in.:
+\begin{itemize}
+  \item wyjście poza mapę i wejście w przeszkodę (akcja niepoprawna,
+        kara $-2$, zużycie energii),
+  \item rozładowanie baterii oraz ładowanie na stacji (z obcięciem do
+        $E_{\max}$),
+  \item zawis poza stacją (koszt energii jak ruch),
+  \item wykrycie/brak wykrycia w strefie radarowej,
+  \item cykliczny ruch patrolu, kolizja na tym samym polu i przy zamianie
+        miejscami,
+  \item jednorazowe sfotografowanie celu i zamknięcie korytarza $Z$,
+  \item sukces dopiero po zebraniu wszystkich celów i powrocie do bazy,
+  \item \textit{truncated} przy $t \ge T_{\max}$ (oddzielnie od
+        \textit{terminated}),
+  \item powtarzalność trajektorii przy tym samym ziarnie.
+\end{itemize}
